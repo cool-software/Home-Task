@@ -5,6 +5,7 @@ import { CreateRecordRequestDTO } from '../dtos/create-record.request.dto';
 import { UpdateRecordRequestDTO } from '../dtos/update-record.request.dto';
 import { RecordCategory, RecordFormat } from '../schemas/record.enum';
 import { Record } from '../schemas/record.schema';
+import { MusicBrainzService } from './musicbrainz.service';
 
 export interface RecordListResult {
   data: Record[];
@@ -18,9 +19,14 @@ export interface RecordListResult {
 export class RecordService {
   constructor(
     @InjectModel('Record') private readonly recordModel: Model<Record>,
+    private readonly musicBrainzService: MusicBrainzService,
   ) {}
 
   async create(request: CreateRecordRequestDTO): Promise<Record> {
+    const tracklist = await this.musicBrainzService.fetchTracklist(
+      request.mbid,
+    );
+
     return await this.recordModel.create({
       artist: request.artist,
       album: request.album,
@@ -29,6 +35,7 @@ export class RecordService {
       format: request.format,
       category: request.category,
       mbid: request.mbid,
+      tracklist,
     });
   }
 

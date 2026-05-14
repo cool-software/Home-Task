@@ -2,6 +2,7 @@ import { InternalServerErrorException } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
 import { RecordCategory, RecordFormat } from '../schemas/record.enum';
+import { MusicBrainzService } from './musicbrainz.service';
 import { RecordService } from './record.service';
 
 describe('RecordService', () => {
@@ -13,6 +14,9 @@ describe('RecordService', () => {
     findById: jest.Mock;
     updateOne: jest.Mock;
   };
+  let musicBrainzService: {
+    fetchTracklist: jest.Mock;
+  };
 
   beforeEach(async () => {
     recordModel = {
@@ -22,10 +26,17 @@ describe('RecordService', () => {
       findById: jest.fn(),
       updateOne: jest.fn(),
     };
+    musicBrainzService = {
+      fetchTracklist: jest.fn().mockResolvedValue([]),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         RecordService,
+        {
+          provide: MusicBrainzService,
+          useValue: musicBrainzService,
+        },
         {
           provide: getModelToken('Record'),
           useValue: recordModel,
@@ -54,6 +65,41 @@ describe('RecordService', () => {
     expect(recordModel.create).toHaveBeenCalledWith({
       ...createRecordDto,
       mbid: undefined,
+      tracklist: [],
+    });
+    expect(musicBrainzService.fetchTracklist).toHaveBeenCalledWith(undefined);
+  });
+
+  it('should fetch tracklist when creating a record with an mbid', async () => {
+    const createRecordDto = {
+      artist: 'The Beatles',
+      album: 'Abbey Road',
+      price: 100,
+      qty: 10,
+      format: RecordFormat.VINYL,
+      category: RecordCategory.ROCK,
+      mbid: 'b10bbbfc-cf9e-42e0-be17-e2c3e1d2600d',
+    };
+    const tracklist = [
+      {
+        position: '1',
+        title: 'Come Together',
+        length: 259000,
+      },
+    ];
+    const savedRecord = { _id: '1', ...createRecordDto, tracklist };
+    musicBrainzService.fetchTracklist.mockResolvedValue(tracklist);
+    recordModel.create.mockResolvedValue(savedRecord);
+
+    const result = await recordService.create(createRecordDto);
+
+    expect(result).toEqual(savedRecord);
+    expect(musicBrainzService.fetchTracklist).toHaveBeenCalledWith(
+      createRecordDto.mbid,
+    );
+    expect(recordModel.create).toHaveBeenCalledWith({
+      ...createRecordDto,
+      tracklist,
     });
   });
 
