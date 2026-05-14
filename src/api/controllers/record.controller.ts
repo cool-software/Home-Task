@@ -3,7 +3,9 @@ import {
   Get,
   Post,
   Body,
+  DefaultValuePipe,
   Param,
+  ParseIntPipe,
   Query,
   Put,
 } from '@nestjs/common';
@@ -12,7 +14,7 @@ import { ApiOperation, ApiQuery, ApiResponse } from '@nestjs/swagger';
 import { CreateRecordRequestDTO } from '../dtos/create-record.request.dto';
 import { RecordCategory, RecordFormat } from '../schemas/record.enum';
 import { UpdateRecordRequestDTO } from '../dtos/update-record.request.dto';
-import { RecordService } from '../services/record.service';
+import { RecordListResult, RecordService } from '../services/record.service';
 
 @Controller('records')
 export class RecordController {
@@ -41,8 +43,7 @@ export class RecordController {
   @ApiOperation({ summary: 'Get all records with optional filters' })
   @ApiResponse({
     status: 200,
-    description: 'List of records',
-    type: [Record],
+    description: 'Paginated list of records',
   })
   @ApiQuery({
     name: 'q',
@@ -77,19 +78,35 @@ export class RecordController {
     enum: RecordCategory,
     type: String,
   })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Page number for paginated results',
+    type: Number,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Number of records per page',
+    type: Number,
+  })
   async findAll(
     @Query('q') q?: string,
     @Query('artist') artist?: string,
     @Query('album') album?: string,
     @Query('format') format?: RecordFormat,
     @Query('category') category?: RecordCategory,
-  ): Promise<Record[]> {
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page = 1,
+    @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit = 20,
+  ): Promise<RecordListResult> {
     return await this.recordService.findAll({
       q,
       artist,
       album,
       format,
       category,
+      page,
+      limit,
     });
   }
 }

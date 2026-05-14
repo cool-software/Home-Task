@@ -8,6 +8,7 @@ describe('RecordService', () => {
   let recordService: RecordService;
   let recordModel: {
     create: jest.Mock;
+    countDocuments: jest.Mock;
     find: jest.Mock;
     findById: jest.Mock;
     updateOne: jest.Mock;
@@ -16,6 +17,7 @@ describe('RecordService', () => {
   beforeEach(async () => {
     recordModel = {
       create: jest.fn(),
+      countDocuments: jest.fn(),
       find: jest.fn(),
       findById: jest.fn(),
       updateOne: jest.fn(),
@@ -96,8 +98,14 @@ describe('RecordService', () => {
       },
     ];
     const exec = jest.fn().mockResolvedValue(records);
+    const limit = jest.fn().mockReturnValue({ exec });
+    const skip = jest.fn().mockReturnValue({ limit });
+    const sort = jest.fn().mockReturnValue({ skip });
     recordModel.find.mockReturnValue({
-      exec,
+      sort,
+    });
+    recordModel.countDocuments.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(2),
     });
 
     const result = await recordService.findAll({
@@ -106,10 +114,11 @@ describe('RecordService', () => {
       album: 'Album',
       format: RecordFormat.VINYL,
       category: RecordCategory.ROCK,
+      page: 2,
+      limit: 10,
     });
 
-    expect(result).toEqual(records);
-    expect(recordModel.find).toHaveBeenCalledWith({
+    const expectedQuery = {
       $or: [
         { artist: /Fake/i },
         { album: /Fake/i },
@@ -119,13 +128,62 @@ describe('RecordService', () => {
       album: /Album/i,
       format: RecordFormat.VINYL,
       category: RecordCategory.ROCK,
+    };
+
+    expect(result).toEqual({
+      data: records,
+      total: 2,
+      page: 2,
+      limit: 10,
+      totalPages: 1,
     });
+    expect(recordModel.find).toHaveBeenCalledWith(expectedQuery);
+    expect(recordModel.countDocuments).toHaveBeenCalledWith(expectedQuery);
+    expect(sort).toHaveBeenCalledWith({ _id: 1 });
+    expect(skip).toHaveBeenCalledWith(10);
+    expect(limit).toHaveBeenCalledWith(10);
     expect(exec).toHaveBeenCalled();
+  });
+
+  it('should use default pagination values', async () => {
+    const records = [];
+    const exec = jest.fn().mockResolvedValue(records);
+    const limit = jest.fn().mockReturnValue({ exec });
+    const skip = jest.fn().mockReturnValue({ limit });
+    const sort = jest.fn().mockReturnValue({ skip });
+    recordModel.find.mockReturnValue({
+      sort,
+    });
+    recordModel.countDocuments.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(0),
+    });
+
+    const result = await recordService.findAll({});
+
+    expect(result).toEqual({
+      data: records,
+      total: 0,
+      page: 1,
+      limit: 20,
+      totalPages: 0,
+    });
+    expect(recordModel.find).toHaveBeenCalledWith({});
+    expect(sort).toHaveBeenCalledWith({ _id: 1 });
+    expect(skip).toHaveBeenCalledWith(0);
+    expect(limit).toHaveBeenCalledWith(20);
   });
 
   it('should escape search filters before building regex queries', async () => {
     const exec = jest.fn().mockResolvedValue([]);
-    recordModel.find.mockReturnValue({ exec });
+    const limit = jest.fn().mockReturnValue({ exec });
+    const skip = jest.fn().mockReturnValue({ limit });
+    const sort = jest.fn().mockReturnValue({ skip });
+    recordModel.find.mockReturnValue({
+      sort,
+    });
+    recordModel.countDocuments.mockReturnValue({
+      exec,
+    });
 
     await recordService.findAll({
       artist: 'AC/DC (Live)',
@@ -134,5 +192,26 @@ describe('RecordService', () => {
     expect(recordModel.find).toHaveBeenCalledWith({
       artist: /AC\/DC \(Live\)/i,
     });
+  });
+
+  it('should constrain pagination values to supported bounds', async () => {
+    const exec = jest.fn().mockResolvedValue([]);
+    const limit = jest.fn().mockReturnValue({ exec });
+    const skip = jest.fn().mockReturnValue({ limit });
+    const sort = jest.fn().mockReturnValue({ skip });
+    recordModel.find.mockReturnValue({
+      sort,
+    });
+    recordModel.countDocuments.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(0),
+    });
+
+    await recordService.findAll({
+      page: 0,
+      limit: 200,
+    });
+
+    expect(skip).toHaveBeenCalledWith(0);
+    expect(limit).toHaveBeenCalledWith(100);
   });
 });

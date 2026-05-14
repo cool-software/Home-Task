@@ -6,6 +6,14 @@ import { UpdateRecordRequestDTO } from '../dtos/update-record.request.dto';
 import { RecordCategory, RecordFormat } from '../schemas/record.enum';
 import { Record } from '../schemas/record.schema';
 
+export interface RecordListResult {
+  data: Record[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
 @Injectable()
 export class RecordService {
   constructor(
@@ -49,8 +57,12 @@ export class RecordService {
     album?: string;
     format?: RecordFormat;
     category?: RecordCategory;
-  }): Promise<Record[]> {
-    const { q, artist, album, format, category } = filters;
+    page?: number;
+    limit?: number;
+  }): Promise<RecordListResult> {
+    const { q, artist, album, format, category, page, limit } = filters;
+    const normalizedPage = this.normalizePage(page);
+    const normalizedLimit = this.normalizeLimit(limit);
     const query: FilterQuery<Record> = {};
 
     if (q) {
@@ -78,7 +90,23 @@ export class RecordService {
       query.category = category;
     }
 
-    return await this.recordModel.find(query).exec();
+    const [data, total] = await Promise.all([
+      this.recordModel
+        .find(query)
+        .sort({ _id: 1 })
+        .skip((normalizedPage - 1) * normalizedLimit)
+        .limit(normalizedLimit)
+        .exec(),
+      this.recordModel.countDocuments(query).exec(),
+    ]);
+
+    return {
+      data,
+      total,
+      page: normalizedPage,
+      limit: normalizedLimit,
+      totalPages: Math.ceil(total / normalizedLimit),
+    };
   }
 
   private createSearchRegex(value: string): RegExp {
@@ -87,5 +115,21 @@ export class RecordService {
 
   private escapeRegex(value: string): string {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  private normalizePage(page = 1): number {
+    if (!Number.isFinite(page)) {
+      return 1;
+    }
+
+    return Math.max(1, Math.floor(page));
+  }
+
+  private normalizeLimit(limit = 20): number {
+    if (!Number.isFinite(limit)) {
+      return 20;
+    }
+
+    return Math.min(Math.max(1, Math.floor(limit)), 100);
   }
 }
