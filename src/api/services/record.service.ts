@@ -1,6 +1,6 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { FilterQuery, Model } from 'mongoose';
 import { CreateRecordRequestDTO } from '../dtos/create-record.request.dto';
 import { UpdateRecordRequestDTO } from '../dtos/update-record.request.dto';
 import { RecordCategory, RecordFormat } from '../schemas/record.enum';
@@ -51,38 +51,41 @@ export class RecordService {
     category?: RecordCategory;
   }): Promise<Record[]> {
     const { q, artist, album, format, category } = filters;
-    const allRecords = await this.recordModel.find().exec();
+    const query: FilterQuery<Record> = {};
 
-    const filteredRecords = allRecords.filter((record) => {
-      let match = true;
+    if (q) {
+      const searchRegex = this.createSearchRegex(q);
+      query.$or = [
+        { artist: searchRegex },
+        { album: searchRegex },
+        { category: searchRegex },
+      ];
+    }
 
-      if (q) {
-        match =
-          match &&
-          (record.artist.includes(q) ||
-            record.album.includes(q) ||
-            record.category.includes(q));
-      }
+    if (artist) {
+      query.artist = this.createSearchRegex(artist);
+    }
 
-      if (artist) {
-        match = match && record.artist.includes(artist);
-      }
+    if (album) {
+      query.album = this.createSearchRegex(album);
+    }
 
-      if (album) {
-        match = match && record.album.includes(album);
-      }
+    if (format) {
+      query.format = format;
+    }
 
-      if (format) {
-        match = match && record.format === format;
-      }
+    if (category) {
+      query.category = category;
+    }
 
-      if (category) {
-        match = match && record.category === category;
-      }
+    return await this.recordModel.find(query).exec();
+  }
 
-      return match;
-    });
+  private createSearchRegex(value: string): RegExp {
+    return new RegExp(this.escapeRegex(value), 'i');
+  }
 
-    return filteredRecords;
+  private escapeRegex(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 }
