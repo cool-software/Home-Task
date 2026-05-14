@@ -80,7 +80,7 @@ describe('RecordService', () => {
     );
   });
 
-  it('should return records matching existing in-memory filters', async () => {
+  it('should query records using provided filters', async () => {
     const records = [
       {
         artist: 'The Fake Band',
@@ -95,16 +95,44 @@ describe('RecordService', () => {
         format: RecordFormat.CD,
       },
     ];
+    const exec = jest.fn().mockResolvedValue(records);
     recordModel.find.mockReturnValue({
-      exec: jest.fn().mockResolvedValue(records),
+      exec,
     });
 
     const result = await recordService.findAll({
+      q: 'Fake',
       artist: 'Fake',
+      album: 'Album',
+      format: RecordFormat.VINYL,
       category: RecordCategory.ROCK,
     });
 
-    expect(result).toEqual([records[0]]);
-    expect(recordModel.find).toHaveBeenCalled();
+    expect(result).toEqual(records);
+    expect(recordModel.find).toHaveBeenCalledWith({
+      $or: [
+        { artist: /Fake/i },
+        { album: /Fake/i },
+        { category: /Fake/i },
+      ],
+      artist: /Fake/i,
+      album: /Album/i,
+      format: RecordFormat.VINYL,
+      category: RecordCategory.ROCK,
+    });
+    expect(exec).toHaveBeenCalled();
+  });
+
+  it('should escape search filters before building regex queries', async () => {
+    const exec = jest.fn().mockResolvedValue([]);
+    recordModel.find.mockReturnValue({ exec });
+
+    await recordService.findAll({
+      artist: 'AC/DC (Live)',
+    });
+
+    expect(recordModel.find).toHaveBeenCalledWith({
+      artist: /AC\/DC \(Live\)/i,
+    });
   });
 });
