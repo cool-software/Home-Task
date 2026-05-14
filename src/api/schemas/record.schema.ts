@@ -33,3 +33,8 @@ export class Record extends Document {
 }
 
 export const RecordSchema = SchemaFactory.createForClass(Record);
+
+RecordSchema.index({ artist: 1, album: 1, format: 1 }, { unique: true });
+RecordSchema.index({ album: 1 });
+RecordSchema.index({ format: 1 });
+RecordSchema.index({ category: 1 });
