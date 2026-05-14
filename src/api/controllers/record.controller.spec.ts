@@ -51,22 +51,33 @@ describe('RecordController', () => {
     expect(recordService.create).toHaveBeenCalledWith(createRecordDto);
   });
 
-  it('should return an array of records', async () => {
+  it('should return paginated records', async () => {
     const records = [
       { _id: '1', name: 'Record 1', price: 100, qty: 10 },
       { _id: '2', name: 'Record 2', price: 200, qty: 20 },
     ];
+    const paginatedRecords = {
+      data: records,
+      total: 2,
+      page: 1,
+      limit: 20,
+      totalPages: 1,
+    };
 
-    jest.spyOn(recordService, 'findAll').mockResolvedValue(records as any);
+    jest
+      .spyOn(recordService, 'findAll')
+      .mockResolvedValue(paginatedRecords as any);
 
     const result = await recordController.findAll();
-    expect(result).toEqual(records);
+    expect(result).toEqual(paginatedRecords);
     expect(recordService.findAll).toHaveBeenCalledWith({
       q: undefined,
       artist: undefined,
       album: undefined,
       format: undefined,
       category: undefined,
+      page: 1,
+      limit: 20,
     });
   });
 });
