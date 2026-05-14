@@ -2,6 +2,12 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document } from 'mongoose';
 import { RecordFormat, RecordCategory } from './record.enum';
 
+export interface Track {
+  position?: string;
+  title: string;
+  length?: number;
+}
+
 @Schema({ timestamps: true })
 export class Record extends Document {
   @Prop({ required: true })
@@ -30,6 +36,18 @@ export class Record extends Document {
 
   @Prop({ required: false })
   mbid?: string;
+
+  @Prop({
+    type: [
+      {
+        position: { type: String, required: false },
+        title: { type: String, required: true },
+        length: { type: Number, required: false },
+      },
+    ],
+    default: [],
+  })
+  tracklist: Track[];
 }
 
 export const RecordSchema = SchemaFactory.createForClass(Record);
