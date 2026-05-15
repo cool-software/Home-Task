@@ -118,6 +118,70 @@ describe('RecordService', () => {
     expect(result).toEqual({ ...record, artist: 'New Artist' });
     expect(recordModel.findById).toHaveBeenCalledWith('record-id');
     expect(recordModel.updateOne).toHaveBeenCalledWith(record);
+    expect(musicBrainzService.fetchTracklist).not.toHaveBeenCalled();
+  });
+
+  it('should refresh tracklist when updating a record with a different mbid', async () => {
+    const record = {
+      artist: 'The Beatles',
+      album: 'Abbey Road',
+      mbid: 'old-mbid',
+      tracklist: [
+        {
+          position: '1',
+          title: 'Old Track',
+          length: 120000,
+        },
+      ],
+    };
+    const tracklist = [
+      {
+        position: '1',
+        title: 'Come Together',
+        length: 259000,
+      },
+    ];
+    const updateRecordDto = { mbid: 'new-mbid' };
+    recordModel.findById.mockResolvedValue(record);
+    recordModel.updateOne.mockResolvedValue({ modifiedCount: 1 });
+    musicBrainzService.fetchTracklist.mockResolvedValue(tracklist);
+
+    const result = await recordService.update('record-id', updateRecordDto);
+
+    expect(result).toEqual({
+      ...record,
+      mbid: 'new-mbid',
+      tracklist,
+    });
+    expect(musicBrainzService.fetchTracklist).toHaveBeenCalledWith('new-mbid');
+    expect(recordModel.updateOne).toHaveBeenCalledWith(record);
+  });
+
+  it('should not refresh tracklist when updating a record with the same mbid', async () => {
+    const record = {
+      artist: 'The Beatles',
+      album: 'Abbey Road',
+      mbid: 'same-mbid',
+      tracklist: [
+        {
+          position: '1',
+          title: 'Come Together',
+          length: 259000,
+        },
+      ],
+    };
+    const updateRecordDto = { mbid: 'same-mbid', artist: 'The Beatles' };
+    recordModel.findById.mockResolvedValue(record);
+    recordModel.updateOne.mockResolvedValue({ modifiedCount: 1 });
+
+    const result = await recordService.update('record-id', updateRecordDto);
+
+    expect(result).toEqual({
+      ...record,
+      ...updateRecordDto,
+    });
+    expect(musicBrainzService.fetchTracklist).not.toHaveBeenCalled();
+    expect(recordModel.updateOne).toHaveBeenCalledWith(record);
   });
 
   it('should throw when updating a missing record', async () => {

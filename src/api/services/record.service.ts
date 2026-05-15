@@ -48,7 +48,17 @@ export class RecordService {
       throw new InternalServerErrorException('Record not found');
     }
 
-    Object.assign(record, updateRecordDto);
+    const updates: UpdateRecordRequestDTO & {
+      tracklist?: Record['tracklist'];
+    } = { ...updateRecordDto };
+
+    if (updates.mbid !== undefined && updates.mbid !== record.mbid) {
+      updates.tracklist = await this.musicBrainzService.fetchTracklist(
+        updates.mbid,
+      );
+    }
+
+    Object.assign(record, updates);
 
     const updated = await this.recordModel.updateOne(record);
     if (!updated) {
